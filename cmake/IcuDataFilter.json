@@ -15,7 +15,11 @@
     "resourceFilters": [
         {
             "categories": ["locales_tree"],
-            "rules": ["-/*", "+/%%Parent", "+/%%ALIAS"]
+            "rules": [
+                "-/*", "+/%%Parent", "+/%%ALIAS",
+                "+/NumberElements/default", "+/NumberElements/native",
+                "+/NumberElements/traditional", "+/NumberElements/finance"
+            ]
         }
     ]
 }
