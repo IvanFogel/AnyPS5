@@ -463,10 +463,6 @@ int APS5_VABI _ZN6icu_6824ICUResourceBundleFactoryD2Ev_nid_postfix() {
     NotImplemented_nid_no_patch(__func__);
 }
 
-int APS5_VABI ucurr_getPluralName_nid_postfix() {
-    NotImplemented_nid_no_patch(__func__);
-}
-
 int APS5_VABI sceIcuLegacyUnknown_26aHn8ffkHU_nid_no_patch() {
     NotImplemented_nid_no_patch(__func__);
 }
@@ -518,10 +514,6 @@ int APS5_VABI sceIcuLegacyUnknown_2REynpmGn9U_nid_no_patch() {
     NotImplemented_nid_no_patch(__func__);
 }
 APS5_EXPORT("2REynpmGn9U", sceIcuLegacyUnknown_2REynpmGn9U_nid_no_patch);
-
-int APS5_VABI ucurr_isAvailable_nid_postfix() {
-    NotImplemented_nid_no_patch(__func__);
-}
 
 int APS5_VABI sceIcuLegacyUnknown_2WP_plus_PRN_plus_Tm8_nid_no_patch() {
     NotImplemented_nid_no_patch(__func__);
@@ -1498,10 +1490,6 @@ int APS5_VABI sceIcuLegacyUnknown_C2lC51ZWaIc_nid_no_patch() {
 }
 APS5_EXPORT("C2lC51ZWaIc", sceIcuLegacyUnknown_C2lC51ZWaIc_nid_no_patch);
 
-int APS5_VABI ucurr_forLocale_nid_postfix() {
-    NotImplemented_nid_no_patch(__func__);
-}
-
 int APS5_VABI sceIcuLegacyUnknown_CA9_plus_P32_plus_DwY_nid_no_patch() {
     NotImplemented_nid_no_patch(__func__);
 }
@@ -1657,10 +1645,6 @@ int APS5_VABI sceIcuLegacyUnknown_DCVdYpWxC1I_nid_no_patch() {
 }
 APS5_EXPORT("DCVdYpWxC1I", sceIcuLegacyUnknown_DCVdYpWxC1I_nid_no_patch);
 
-int APS5_VABI ucurr_unregister_nid_postfix() {
-    NotImplemented_nid_no_patch(__func__);
-}
-
 int APS5_VABI _ZN6icu_6811SymbolTableD0Ev_nid_postfix() {
     NotImplemented_nid_no_patch(__func__);
 }
@@ -1688,10 +1672,6 @@ int APS5_VABI _ZN6icu_6810UnicodeSet12applyPatternERKNS_13UnicodeStringER10UErro
 }
 
 int APS5_VABI utext_openReplaceable_nid_postfix() {
-    NotImplemented_nid_no_patch(__func__);
-}
-
-int APS5_VABI ucurr_getRoundingIncrementForUsage_nid_postfix() {
     NotImplemented_nid_no_patch(__func__);
 }
 
@@ -2526,10 +2506,6 @@ int APS5_VABI sceIcuLegacyUnknown_M7ZBa60MsrQ_nid_no_patch() {
 }
 APS5_EXPORT("M7ZBa60MsrQ", sceIcuLegacyUnknown_M7ZBa60MsrQ_nid_no_patch);
 
-int APS5_VABI ucurr_getDefaultFractionDigitsForUsage_nid_postfix() {
-    NotImplemented_nid_no_patch(__func__);
-}
-
 int APS5_VABI sceIcuLegacyUnknown_M7gBQBYsxjA_nid_no_patch() {
     NotImplemented_nid_no_patch(__func__);
 }
@@ -3025,10 +3001,6 @@ int APS5_VABI sceIcuLegacyUnknown_RcrMekJ6rHg_nid_no_patch() {
     NotImplemented_nid_no_patch(__func__);
 }
 APS5_EXPORT("RcrMekJ6rHg", sceIcuLegacyUnknown_RcrMekJ6rHg_nid_no_patch);
-
-int APS5_VABI ucurr_register_nid_postfix() {
-    NotImplemented_nid_no_patch(__func__);
-}
 
 int APS5_VABI sceIcuLegacyUnknown_RfrqmtAotx4_nid_no_patch() {
     NotImplemented_nid_no_patch(__func__);
@@ -3656,10 +3628,6 @@ int APS5_VABI _ZN6icu_6815Normalizer2ImplD0Ev_nid_postfix() {
     NotImplemented_nid_no_patch(__func__);
 }
 
-int APS5_VABI ucurr_getDefaultFractionDigits_nid_postfix() {
-    NotImplemented_nid_no_patch(__func__);
-}
-
 int APS5_VABI _ZNK6icu_6813SimpleFactory16updateVisibleIDsERNS_9HashtableER10UErrorCode_nid_postfix() {
     NotImplemented_nid_no_patch(__func__);
 }
@@ -3959,14 +3927,6 @@ int APS5_VABI _ZNK6icu_6814ResourceBundle7getNameEv_nid_postfix() {
 }
 
 int APS5_VABI _ZNK6icu_689LocaleKey15canonicalLocaleERNS_6LocaleE_nid_postfix() {
-    NotImplemented_nid_no_patch(__func__);
-}
-
-int APS5_VABI ucurr_getNumericCode_nid_postfix() {
-    NotImplemented_nid_no_patch(__func__);
-}
-
-int APS5_VABI ucurr_getRoundingIncrement_nid_postfix() {
     NotImplemented_nid_no_patch(__func__);
 }
 
@@ -5230,10 +5190,6 @@ int APS5_VABI _ZNK6icu_6813UnicodeString11countChar32Eii_nid_postfix() {
     NotImplemented_nid_no_patch(__func__);
 }
 
-int APS5_VABI ucurr_forLocaleAndDate_nid_postfix() {
-    NotImplemented_nid_no_patch(__func__);
-}
-
 int APS5_VABI _ZN6icu_6823StringCharacterIteratorD2Ev_nid_postfix() {
     NotImplemented_nid_no_patch(__func__);
 }
@@ -5247,10 +5203,6 @@ int APS5_VABI _ZN6icu_6822RuleBasedBreakIterator4initER10UErrorCode_nid_postfix(
 }
 
 int APS5_VABI _ZNK6icu_6815Normalizer2Impl10getMappingEt_nid_postfix() {
-    NotImplemented_nid_no_patch(__func__);
-}
-
-int APS5_VABI ucurr_getKeywordValuesForLocale_nid_postfix() {
     NotImplemented_nid_no_patch(__func__);
 }
 
@@ -5740,10 +5692,6 @@ int APS5_VABI _ZN6icu_6811ICU_Utility9parseCharERKNS_13UnicodeStringERiDs_nid_po
 }
 
 int APS5_VABI _ZN6icu_689UVector3217removeAllElementsEv_nid_postfix() {
-    NotImplemented_nid_no_patch(__func__);
-}
-
-int APS5_VABI ucurr_countCurrencies_nid_postfix() {
     NotImplemented_nid_no_patch(__func__);
 }
 
