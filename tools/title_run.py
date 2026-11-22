@@ -1270,7 +1270,7 @@ class Session:
                     if self.process.poll() is None:
                         self.process.kill()
                 finally:
-                    self.kill()
+                    finish_session(self)
                 raise
         else:
             self.process = retry_while_locked(lambda: subprocess.Popen(command, cwd=cwd, env=env, stdout=stdout, stderr=stderr, start_new_session=True),
@@ -1437,6 +1437,7 @@ class Session:
     def kill(self):
         if os.name == "nt":
             self.watch_stop.set()
+            terminated = False
             try:
                 error = None
                 with self.lock:
@@ -1447,6 +1448,7 @@ class Session:
                 self.process.wait(timeout=5)
                 if error is not None:
                     raise error
+                terminated = True
             finally:
                 try:
                     if self.watcher is not None:
@@ -1457,13 +1459,26 @@ class Session:
                     if self.watch_error is not None:
                         raise self.watch_error
                 finally:
-                    self._release_windows()
+                    if terminated:
+                        self._release_windows()
             return
         try:
             os.killpg(self.process.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
         self.process.wait()
+
+
+def finish_session(session):
+    try:
+        session.kill()
+    except BaseException:
+        if os.name == "nt" and (session.job is not None or session.handles):
+            try:
+                session.kill()
+            finally:
+                session._release_windows()
+        raise
 
 
 @contextlib.contextmanager
@@ -1479,7 +1494,7 @@ def running(command, cwd, env, stdout, stderr, **options):
         yield started[0]
     finally:
         for session in started:
-            session.kill()
+            finish_session(session)
 
 
 CLOSE_SECONDS = 15
