@@ -140,6 +140,25 @@ _Unwind_Reason_Code CallPersonality(Word personality, _Unwind_Action actions, _U
 #endif
     return (actions & _UA_SEARCH_PHASE) ? _URC_FATAL_PHASE1_ERROR : _URC_FATAL_PHASE2_ERROR;
 }
+
+#if defined(__linux__)
+void* CallerUnwinder(void* returnAddress, const char* name, void* own) {
+    Dl_info caller {};
+    if (!dladdr(returnAddress, &caller) || !caller.dli_fname) return nullptr;
+    void* object = dlopen(caller.dli_fname, RTLD_LAZY | RTLD_NOLOAD);
+    if (!object) return nullptr;
+    void* found = dlsym(object, name);
+    dlclose(object);
+    return found == own ? nullptr : found;
+}
+
+void* HostUnwinder(void* returnAddress, const char* name, void* own) {
+    if (void* found = CallerUnwinder(returnAddress, name, own)) return found;
+    void* next = dlsym(RTLD_NEXT, name);
+    return next == own ? nullptr : next;
+}
+#endif
+
 #if defined(__linux__) || defined(__APPLE__)
 int FindFrame(dl_phdr_info* info, std::size_t, void* argument) {
     auto& query = *static_cast<Lookup*>(argument);
@@ -1088,6 +1107,13 @@ bool LibcUnwindHasFrame_nid_no_patch(const std::uintptr_t* registers) {
 
 extern "C" {
 _Unwind_Reason_Code APS5_VABI _Unwind_RaiseException_nid_postfix(_Unwind_Exception* exception) {
+#if defined(__linux__)
+    if (!LibcException::Native(exception->exception_class)) {
+        using Raise = _Unwind_Reason_Code (*)(_Unwind_Exception*);
+        const auto raise = reinterpret_cast<Raise>(LibcUnwind::CallerUnwinder(__builtin_return_address(0), "_Unwind_RaiseException", reinterpret_cast<void*>(&_Unwind_RaiseException_nid_postfix)));
+        if (raise) return raise(exception);
+    }
+#endif
     _Unwind_Context start;
     LibcCaptureRegisters(start.registers);
     if (!LibcUnwind::Step(start)) return _URC_FATAL_PHASE1_ERROR;
@@ -1109,14 +1135,14 @@ _Unwind_Reason_Code APS5_VABI _Unwind_RaiseException_nid_postfix(_Unwind_Excepti
     return _URC_FATAL_PHASE1_ERROR;
 }
 
-[[noreturn]] void APS5_VABI _Unwind_Resume_nid_postfix(_Unwind_Exception* exception) {
+[[noreturn]] void APS5_VABI _Unwind_Resume_nid_no_patch(_Unwind_Exception* exception) {
 #ifdef __APPLE__
     LibcUnwind::TakeCleanup(exception);
 #endif
 #if defined(__linux__)
     if (!LibcException::Native(exception->exception_class) && !exception->private_1) {
         using Resume = void (*)(_Unwind_Exception*);
-        const auto resume = reinterpret_cast<Resume>(dlsym(RTLD_NEXT, "_Unwind_Resume"));
+        const auto resume = reinterpret_cast<Resume>(LibcUnwind::HostUnwinder(__builtin_return_address(0), "_Unwind_Resume", reinterpret_cast<void*>(&_Unwind_Resume_nid_postfix)));
         if (!resume) std::abort();
         resume(exception);
     }
@@ -1128,7 +1154,19 @@ _Unwind_Reason_Code APS5_VABI _Unwind_RaiseException_nid_postfix(_Unwind_Excepti
     std::abort();
 }
 
+
+[[noreturn]] void APS5_VABI _Unwind_Resume_nid_postfix(_Unwind_Exception* exception) {
+    _Unwind_Resume_nid_no_patch(exception);
+}
+
 _Unwind_Reason_Code APS5_VABI _Unwind_Resume_or_Rethrow_nid_postfix(_Unwind_Exception* exception) {
+#if defined(__linux__)
+    if (!LibcException::Native(exception->exception_class)) {
+        using Rethrow = _Unwind_Reason_Code (*)(_Unwind_Exception*);
+        const auto rethrow = reinterpret_cast<Rethrow>(LibcUnwind::CallerUnwinder(__builtin_return_address(0), "_Unwind_Resume_or_Rethrow", reinterpret_cast<void*>(&_Unwind_Resume_or_Rethrow_nid_postfix)));
+        if (rethrow) return rethrow(exception);
+    }
+#endif
     if (exception->private_1) _Unwind_Resume_nid_postfix(exception);
     return _Unwind_RaiseException_nid_postfix(exception);
 }
@@ -1208,7 +1246,12 @@ bool LibcUnwindHasFrame_nid_no_patch(const std::uintptr_t*) {
 
 extern "C" {
 _Unwind_Reason_Code APS5_VABI _Unwind_RaiseException_nid_postfix(_Unwind_Exception*) { std::abort(); }
-[[noreturn]] void APS5_VABI _Unwind_Resume_nid_postfix(_Unwind_Exception*) { std::abort(); }
+[[noreturn]] void APS5_VABI _Unwind_Resume_nid_no_patch(_Unwind_Exception*) { std::abort(); }
+
+
+[[noreturn]] void APS5_VABI _Unwind_Resume_nid_postfix(_Unwind_Exception* a0) {
+    _Unwind_Resume_nid_no_patch(a0);
+}
 _Unwind_Reason_Code APS5_VABI _Unwind_Resume_or_Rethrow_nid_postfix(_Unwind_Exception*) { std::abort(); }
 void APS5_VABI _Unwind_DeleteException_nid_postfix(_Unwind_Exception* e) { if (e && e->exception_cleanup) e->exception_cleanup(_URC_FOREIGN_EXCEPTION_CAUGHT, e); }
 _Unwind_Word APS5_VABI _Unwind_GetGR_nid_postfix(_Unwind_Context*, int) { std::abort(); }
