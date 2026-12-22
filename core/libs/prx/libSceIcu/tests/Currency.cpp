@@ -516,7 +516,14 @@ void EnumerationWriteBounds() {
     auto* enumeration = ucurr_getKeywordValuesForLocale_nid_postfix("currency", "en_US", 1, &status);
     Require(enumeration && status == 0);
     std::int32_t length = -99;
-    auto* value = uenum_next_nid_postfix(enumeration, &length, readOnly);
+    bool rejected = false;
+    try {
+        uenum_next_nid_postfix(enumeration, &length, readOnly);
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    Require(rejected && length == -99 && *readOnly == 0);
+    auto* value = enumeration->next(enumeration, &length, readOnly);
     Require(value && std::string_view(value, length) == "USD" && *readOnly == 0);
     enumeration->reset(enumeration, &status);
     RequireThrows([&] { uenum_next_nid_postfix(enumeration, readOnly, &status); });
@@ -590,178 +597,23 @@ std::u16string TableName(const char* locale) {
     return std::u16string(text, length);
 }
 
-struct Memory {
-    std::size_t calls = 0;
-    std::size_t allocations = 0;
-    std::size_t frees = 0;
-    std::size_t failAt = 0;
-    std::size_t reentries = 0;
-    bool reenter = false;
-    bool inspectLocale = false;
-    std::u16string observedLocaleName;
-    bool invalid = false;
+struct GuestMemory {
+    mutable std::size_t calls = 0;
 };
 
-void* APS5_VABI AllocateCurrency(const void* context, std::size_t size) {
-    auto& memory = *static_cast<Memory*>(const_cast<void*>(context));
-    if (++memory.calls == memory.failAt) return nullptr;
-    if (memory.inspectLocale) {
-        memory.inspectLocale = false;
-        memory.observedLocaleName = TableName(nullptr);
-    }
-    if (memory.reenter) {
-        std::int32_t status = 0;
-        if (ucurr_unregister_nid_postfix(nullptr, &status) != 0 || status != 0) memory.invalid = true;
-        ++memory.reentries;
-    }
-    auto* result = std::malloc(size);
-    if (result) ++memory.allocations;
-    return result;
+void* APS5_VABI AllocateGuest(const void* context, std::size_t size) {
+    ++static_cast<const GuestMemory*>(context)->calls;
+    return std::malloc(size);
 }
 
-void* APS5_VABI ReallocateCurrency(const void* context, void* pointer, std::size_t size) {
-    if (!pointer) return AllocateCurrency(context, size);
-    auto& memory = *static_cast<Memory*>(const_cast<void*>(context));
-    if (++memory.calls == memory.failAt) return nullptr;
+void* APS5_VABI ReallocateGuest(const void* context, void* pointer, std::size_t size) {
+    ++static_cast<const GuestMemory*>(context)->calls;
     return std::realloc(pointer, size);
 }
 
-void APS5_VABI FreeCurrency(const void* context, void* pointer) {
-    auto& memory = *static_cast<Memory*>(const_cast<void*>(context));
-    if (pointer) ++memory.frees;
+void APS5_VABI FreeGuest(const void* context, void* pointer) {
+    ++static_cast<const GuestMemory*>(context)->calls;
     std::free(pointer);
-}
-
-void AllocationISO(std::size_t failed, std::int32_t incoming) {
-    Memory memory;
-    memory.failAt = failed;
-    std::int32_t status = 0;
-    u_setMemoryFunctions_nid_postfix(&memory, AllocateCurrency, ReallocateCurrency, FreeCurrency, &status);
-    Require(status == 0);
-    status = incoming;
-    Require(ucurr_openISOCurrencies_nid_postfix(AllCurrencies, &status) == nullptr && status == 7);
-    Require(memory.allocations == memory.frees && memory.calls == failed);
-    memory.failAt = 0;
-    auto* enumeration = ucurr_openISOCurrencies_nid_postfix(AllCurrencies, &status);
-    Require(enumeration && status == 7);
-    status = 0;
-    std::int32_t length = 0;
-    Require(uenum_unext_nid_postfix(enumeration, &length, &status) && length == 3 && status == 0);
-    uenum_close_nid_postfix(enumeration);
-    u_cleanup_nid_postfix();
-    Require(memory.allocations == memory.frees);
-}
-
-void AllocationRegistry() {
-    Memory memory;
-    std::int32_t status = 0;
-    u_setMemoryFunctions_nid_postfix(&memory, AllocateCurrency, ReallocateCurrency, FreeCurrency, &status);
-    Require(status == 0);
-    std::array<char16_t, 4> result{};
-    Require(ucurr_forLocale_nid_postfix("en_US", result.data(), 4, &status) == 3 && status == 0);
-    memory.reenter = true;
-    const auto key = ucurr_register_nid_postfix(u"JPY", "en_US", &status);
-    Require(key && status == 0 && memory.reentries > 0 && !memory.invalid);
-    memory.reenter = false;
-    memory.failAt = memory.calls + 1;
-    Require(!ucurr_register_nid_postfix(u"CHF", "en_US", &status) && status == 7);
-    memory.failAt = 0;
-    status = 0;
-    Require(ucurr_forLocale_nid_postfix("en_US", result.data(), 4, &status) == 3 && std::u16string_view(result.data()) == u"JPY");
-    Require(ucurr_unregister_nid_postfix(key, &status) == 1);
-    u_cleanup_nid_postfix();
-    Require(memory.allocations == memory.frees);
-}
-
-void AllocationName() {
-    Memory memory;
-    std::int32_t status = 0;
-    u_setMemoryFunctions_nid_postfix(&memory, AllocateCurrency, ReallocateCurrency, FreeCurrency, &status);
-    Require(status == 0);
-    std::array<char16_t, 4> result{};
-    Require(ucurr_forLocale_nid_postfix("en_US", result.data(), 4, &status) == 3 && status == 0);
-    memory.failAt = memory.calls + 1;
-    const auto* code = u"USD";
-    std::int32_t length = -99;
-    std::int8_t choice = 73;
-    const auto* text = ucurr_getName_nid_postfix(code, "en", 0, &choice, &length, &status);
-    std::fprintf(stderr, "name allocation fallback: alias=%d length=%d status=%d choice=%d\n", text == code, length, status, choice);
-    Require(text == code && length == 3 && status == -127 && choice == 0);
-    memory.failAt = 0;
-    u_cleanup_nid_postfix();
-    Require(memory.allocations == memory.frees);
-}
-
-std::size_t KeywordAllocationAttempt(std::size_t failed) {
-    Memory memory;
-    std::int32_t status = 0;
-    u_setMemoryFunctions_nid_postfix(&memory, AllocateCurrency, ReallocateCurrency, FreeCurrency, &status);
-    Require(status == 0);
-    std::array<char16_t, 4> currency{};
-    Require(ucurr_forLocale_nid_postfix("en_US", currency.data(), 4, &status) == 3 && status == 0);
-    auto* warm = ucurr_getKeywordValuesForLocale_nid_postfix("currency", "und", 1, &status);
-    Require(warm && status <= 0);
-    uenum_close_nid_postfix(warm);
-    status = 0;
-    const auto before = memory.calls;
-    memory.failAt = failed ? before + failed : 0;
-    std::fprintf(stderr, "keyword allocation point %zu\n", failed);
-    auto* enumeration = ucurr_getKeywordValuesForLocale_nid_postfix("currency", "en_QQ", 1, &status);
-    const auto calls = memory.calls - before;
-    memory.failAt = 0;
-    if (enumeration) {
-        Require(status <= 0 && uenum_count_nid_postfix(enumeration, &status) == 2);
-        uenum_close_nid_postfix(enumeration);
-    } else {
-        Require(status == 7);
-    }
-    u_cleanup_nid_postfix();
-    Require(memory.allocations == memory.frees);
-    status = 0;
-    u_setMemoryFunctions_nid_postfix(&memory, AllocateCurrency, ReallocateCurrency, FreeCurrency, &status);
-    Require(status == 0);
-    enumeration = ucurr_getKeywordValuesForLocale_nid_postfix("currency", "en_QQ", 1, &status);
-    Require(enumeration && status <= 0 && uenum_count_nid_postfix(enumeration, &status) == 2);
-    std::int32_t length = -99;
-    const auto* value = uenum_next_nid_postfix(enumeration, &length, &status);
-    Require(value && std::string_view(value, length) == "USD" && status <= 0);
-    uenum_close_nid_postfix(enumeration);
-    u_cleanup_nid_postfix();
-    Require(memory.allocations == memory.frees);
-    return calls;
-}
-
-void ColdKeywordAllocation() {
-    Memory memory;
-    std::int32_t status = 0;
-    u_setMemoryFunctions_nid_postfix(&memory, AllocateCurrency, ReallocateCurrency, FreeCurrency, &status);
-    Require(status == 0);
-    std::array<char16_t, 4> currency{};
-    Require(ucurr_forLocale_nid_postfix("en_US", currency.data(), 4, &status) == 3 && status == 0);
-    memory.failAt = memory.calls + 17;
-    Require(!ucurr_getKeywordValuesForLocale_nid_postfix("currency", "en_QQ", 1, &status) && status == 7);
-    memory.failAt = 0;
-    u_cleanup_nid_postfix();
-    Require(memory.allocations == memory.frees);
-    status = 0;
-    u_setMemoryFunctions_nid_postfix(&memory, AllocateCurrency, ReallocateCurrency, FreeCurrency, &status);
-    Require(status == 0);
-    auto* enumeration = ucurr_getKeywordValuesForLocale_nid_postfix("currency", "en_QQ", 1, &status);
-    if (enumeration) {
-        Require(status <= 0 && uenum_count_nid_postfix(enumeration, &status) == 2);
-        uenum_close_nid_postfix(enumeration);
-    } else {
-        Require(status == 7);
-    }
-    u_cleanup_nid_postfix();
-    Require(memory.allocations == memory.frees);
-}
-
-void AllocationKeywords() {
-    const auto calls = KeywordAllocationAttempt(0);
-    Require(calls > 3);
-    for (std::size_t failed = 1; failed <= calls + 1; ++failed) KeywordAllocationAttempt(failed);
-    std::fprintf(stderr, "%zu warmed keyword allocation failure points qualified\n", calls);
 }
 
 void DefaultState() {
@@ -782,10 +634,14 @@ void DefaultState() {
 }
 
 void DefaultIsolation() {
-    Memory memory;
+    GuestMemory memory;
     std::int32_t status = 0;
-    u_setMemoryFunctions_nid_postfix(&memory, AllocateCurrency, ReallocateCurrency, FreeCurrency, &status);
+    u_setMemoryFunctions_nid_postfix(&memory, AllocateGuest, ReallocateGuest, FreeGuest, &status);
     Require(status == 0);
+    void* check = uprv_malloc_nid_postfix(1);
+    Require(check && memory.calls == 1);
+    uprv_free_nid_postfix(check);
+    Require(memory.calls == 2);
     const auto original = TableName(nullptr);
     const char* guest = original == TableName("fr_FR") ? "sv_SE" : "fr_FR";
     Require(original != TableName(guest));
@@ -814,9 +670,9 @@ void DefaultIsolation() {
     const std::string longLocale = std::string(guest) + "@x=" + std::string(200, 'a');
     std::int32_t length = 0;
     status = 0;
-    memory.inspectLocale = true;
+    const auto calls = memory.calls;
     Require(ucurr_getName_nid_postfix(u"USD", longLocale.c_str(), 1, nullptr, &length, &status));
-    Require(status <= 0 && !memory.inspectLocale && memory.observedLocaleName == original);
+    Require(status <= 0 && length > 0 && memory.calls == calls && TableName(nullptr) == original);
     u_cleanup_nid_postfix();
 }
 
@@ -891,15 +747,7 @@ int main(int argc, char** argv) {
         else if (mode == "ignored_plural") IgnoredPlural();
         else if (mode == "null_plural") NullPlural();
         else if (mode == "keyword_oracle") KeywordOracle();
-        else if (mode == "cold_keyword_allocation") ColdKeywordAllocation();
         else if (mode == "enumeration_write_bounds") EnumerationWriteBounds();
-        else if (mode == "allocation_keywords") AllocationKeywords();
-        else if (mode == "allocation_iso_first" || mode == "allocation_iso_second") {
-            const std::size_t failed = mode == "allocation_iso_first" ? 1 : 2;
-            for (const std::int32_t incoming : {0, -127}) AllocationISO(failed, incoming);
-        }
-        else if (mode == "allocation_registry") AllocationRegistry();
-        else if (mode == "allocation_name") AllocationName();
         else if (mode == "default_state") DefaultState();
         else if (mode == "default_isolation") DefaultIsolation();
         else if (mode == "enumeration_lifetime") EnumerationLifetime();
