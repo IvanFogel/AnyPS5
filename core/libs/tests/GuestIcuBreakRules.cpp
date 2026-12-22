@@ -1,4 +1,5 @@
-#include "prx/libSceIcu/libSceIcu.hpp"
+#include "prx/libSceIcu/BreakIterator.hpp"
+#include "prx/libSceIcu/BreakRules.hpp"
 #include "unicode/ubrk.h"
 #include <algorithm>
 #include <array>
