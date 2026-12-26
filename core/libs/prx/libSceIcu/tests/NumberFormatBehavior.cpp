@@ -422,6 +422,30 @@ void TestEnglishAndPatternBehavior() {
     unum_close_nid_postfix(patFmt);
 }
 
+void TestRuleBasedPatterns() {
+    const auto check = [](const char16_t* pattern, const char16_t* expected) {
+        for (const auto length : {-1, static_cast<int>(std::char_traits<char16_t>::length(pattern))}) {
+            std::int32_t status = 0;
+            auto* formatter = unum_open_nid_postfix(9, pattern, length, "en_US", nullptr, &status);
+            Require(formatter && status <= 0, "rule-based pattern opens");
+            char16_t text[32]{};
+            const auto used = unum_formatDouble_nid_postfix(formatter, 42, text, 32, nullptr, &status);
+            Require(status <= 0 && EqualsU16(text, used, expected), "uses the supplied rule text");
+            unum_close_nid_postfix(formatter);
+        }
+    };
+    check(u"%main: 0: =0=;", u"42");
+    check(u"%main: 0: green;", u"green");
+    check(u"%main: 0: copper;", u"copper");
+    std::int32_t control = 0;
+    auto* ordinal = unum_open_nid_postfix(6, nullptr, 0, "en_US", nullptr, &control);
+    std::int32_t status = 0;
+    auto* ignored = unum_open_nid_postfix(6, reinterpret_cast<const char16_t*>(1), 8, "en_US", nullptr, &status);
+    Require(status == control && bool(ordinal) == bool(ignored), "ordinal style never reads the pattern");
+    if (ordinal) unum_close_nid_postfix(ordinal);
+    if (ignored) unum_close_nid_postfix(ignored);
+}
+
 void TestGermanLocaleAndHostCompat() {
     std::int32_t status = 0;
     auto* deFmt = unum_open_nid_postfix(1, nullptr, -1, "de", nullptr, &status);
@@ -445,6 +469,7 @@ int main() {
     InstallTestLocaleData();
     TestEnglishAndPatternBehavior();
     TestGermanLocaleAndHostCompat();
+    TestRuleBasedPatterns();
     std::printf("ICU NumberFormat behavior tests passed\n");
     return 0;
 }

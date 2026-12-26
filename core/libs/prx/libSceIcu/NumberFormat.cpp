@@ -27,7 +27,7 @@ constexpr std::int32_t BufferOverflowError = 15;
 constexpr std::int32_t StringNotTerminatedWarning = -124;
 constexpr std::int32_t StyleCount = 17;
 constexpr std::int32_t PatternDecimalStyle = 0;
-constexpr std::int32_t PatternRulebasedStyle = 6;
+constexpr std::int32_t PatternRulebasedStyle = 9;
 constexpr std::int32_t MaxSymbolId = 27;
 constexpr std::int32_t StackBufferCapacity = 256;
 
