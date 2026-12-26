@@ -1,3 +1,4 @@
+#include "prx/libSceIcu/FieldPositionIteratorInternal.hpp"
 #include "prx/libSceIcu/libSceIcu.hpp"
 #include "prx/libSceIcu/tests/RecoveredSignatureChecks.hpp"
 #include "fphdlimp.h"
@@ -92,6 +93,38 @@ void Populate(UFieldPositionIterator* iterator) {
         handler.getError(status);
     }
     Require(U_SUCCESS(status));
+}
+
+void ReplaceFields() {
+    std::int32_t status = 0;
+    auto* iterator = ufieldpositer_open_nid_postfix(&status);
+    Require(iterator && status == 0);
+    for (int repeat = 0; repeat < 3; ++repeat) {
+        {
+            auto staged = Icu::CreateStagingFieldPositionIterator(&status);
+            Require(staged.native && status == 0);
+            Populate(static_cast<UFieldPositionIterator*>(staged.native));
+            auto locked = Icu::AcquireFieldPositionIterator(iterator, __func__);
+            Icu::CommitFieldPositionIterator(locked, staged);
+            Require(staged.native == nullptr);
+        }
+        std::int32_t begin = -1;
+        std::int32_t end = -1;
+        Require(ufieldpositer_next_nid_postfix(iterator, &begin, &end) == 7);
+        Require(begin == 2 && end == 6);
+        auto* other = ufieldpositer_open_nid_postfix(&status);
+        Require(other != nullptr && other != iterator && status == 0);
+        Empty(other);
+        ufieldpositer_close_nid_postfix(other);
+    }
+    {
+        auto staged = Icu::CreateStagingFieldPositionIterator(&status);
+        Require(staged.native && status == 0);
+        auto locked = Icu::AcquireFieldPositionIterator(iterator, __func__);
+        Icu::CommitFieldPositionIterator(locked, staged);
+    }
+    Empty(iterator);
+    ufieldpositer_close_nid_postfix(iterator);
 }
 
 void StatusMemory() {
@@ -212,6 +245,7 @@ void Run() {
 int main() {
     try {
         Run();
+        ReplaceFields();
         StatusMemory();
         OutputMemory();
     } catch (const std::exception& error) {

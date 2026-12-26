@@ -1,5 +1,7 @@
 #include "prx/libSceIcu/NumberFormatBackend.hpp"
 #include "unicode/decimfmt.h"
+#include "unicode/fpositer.h"
+#include "unicode/numberformatter.h"
 #include "unicode/numfmt.h"
 #include "unicode/rbnf.h"
 #include "unicode/unum.h"
@@ -72,6 +74,18 @@ std::int32_t FormatDoubleForFields(const void* fmt, double number, char16_t* res
     const std::int32_t len = unum_formatDoubleForFields(
         static_cast<const UNumberFormat*>(fmt), number, result, resultLength,
         static_cast<UFieldPositionIterator*>(fpositer), &local);
+    if (fpositer && (U_SUCCESS(local) || local == U_BUFFER_OVERFLOW_ERROR) &&
+        *static_cast<const icu::FieldPositionIterator*>(fpositer) == icu::FieldPositionIterator{}) {
+        if (const auto* decimal = dynamic_cast<const icu::DecimalFormat*>(static_cast<const icu::NumberFormat*>(fmt))) {
+            UErrorCode probe = U_ZERO_ERROR;
+            const auto* formatter = decimal->toNumberFormatter(probe);
+            icu::ConstrainedFieldPosition field;
+            if (!formatter || formatter->formatDouble(number, probe).nextPosition(field, probe) || U_FAILURE(probe)) {
+                *status = U_MEMORY_ALLOCATION_ERROR;
+                return 0;
+            }
+        }
+    }
     *status = static_cast<std::int32_t>(local);
     return len;
 }

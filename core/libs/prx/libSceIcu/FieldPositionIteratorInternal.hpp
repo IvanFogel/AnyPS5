@@ -9,6 +9,7 @@ namespace Icu {
 struct FieldPositionIteratorLock {
     std::shared_ptr<void> owner;
     std::unique_lock<std::mutex> lock;
+    UFieldPositionIterator* Active() const;
 };
 
 struct StagingFieldPositionIterator {

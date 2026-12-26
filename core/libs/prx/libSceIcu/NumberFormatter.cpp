@@ -244,7 +244,7 @@ void APS5_VABI unumf_resultGetAllFieldPositions_nid_postfix(const UFormattedNumb
     }
     const auto locked = Icu::AcquireFieldPositionIterator(fpositer, __func__);
     auto local = incoming;
-    Icu::NumberFormatterBackend::ResultGetAllFieldPositions(result, fpositer, &local);
+    Icu::NumberFormatterBackend::ResultGetAllFieldPositions(result, locked.Active(), &local);
     WriteStatus(status, incoming, local, __func__);
 }
 

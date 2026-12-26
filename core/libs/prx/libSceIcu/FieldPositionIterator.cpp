@@ -12,7 +12,6 @@
 #include "prx/libSceIcu/RecoveredSignatures.hpp"
 #include "prx/libc/include/General.hpp"
 #include "prx/libc/include/GuestArena.hpp"
-#include "fphdlimp.h"
 #include "unicode/fpositer.h"
 #include "unicode/ufieldpositer.h"
 #include <cstdint>
@@ -26,9 +25,13 @@ namespace {
 
 struct IteratorSlot {
     UFieldPositionIterator* handle;
+    Icu::StagingFieldPositionIterator committed;
     std::mutex mutex;
     bool closed = false;
     explicit IteratorSlot(UFieldPositionIterator* iter) : handle(iter) {}
+    UFieldPositionIterator* Active() const {
+        return committed.native ? static_cast<UFieldPositionIterator*>(committed.native) : handle;
+    }
     ~IteratorSlot() {
         if (handle) ufieldpositer_close(handle);
     }
@@ -83,6 +86,10 @@ FieldPositionIteratorLock AcquireFieldPositionIterator(UFieldPositionIterator* f
     return FieldPositionIteratorLock{std::move(slot), std::move(slotLock)};
 }
 
+UFieldPositionIterator* FieldPositionIteratorLock::Active() const {
+    return static_cast<IteratorSlot*>(owner.get())->Active();
+}
+
 StagingFieldPositionIterator CreateStagingFieldPositionIterator(std::int32_t* status) {
     auto error = static_cast<UErrorCode>(*status);
     StagingFieldPositionIterator staging;
@@ -93,17 +100,7 @@ StagingFieldPositionIterator CreateStagingFieldPositionIterator(std::int32_t* st
 
 void CommitFieldPositionIterator(FieldPositionIteratorLock& locked, StagingFieldPositionIterator& staging) noexcept {
     auto* slot = static_cast<IteratorSlot*>(locked.owner.get());
-    auto* target = reinterpret_cast<icu::FieldPositionIterator*>(slot->handle);
-    auto* source = reinterpret_cast<icu::FieldPositionIterator*>(staging.native);
-    UErrorCode status = U_ZERO_ERROR;
-    {
-        icu::FieldPositionIteratorHandler handler(target, status);
-        icu::FieldPosition field;
-        while (source->next(field)) {
-            handler.addAttribute(field.getField(), field.getBeginIndex(), field.getEndIndex());
-        }
-        handler.getError(status);
-    }
+    slot->committed = std::move(staging);
 }
 
 }
@@ -152,7 +149,7 @@ std::int32_t APS5_VABI ufieldpositer_next_nid_postfix(UFieldPositionIterator* fp
     const std::lock_guard slotLock(slot->mutex);
     if (slot->closed) NotImplemented_nid_no_patch(__func__);
     icu::FieldPosition field;
-    if (!reinterpret_cast<icu::FieldPositionIterator*>(slot->handle)->next(field)) return -1;
+    if (!reinterpret_cast<icu::FieldPositionIterator*>(slot->Active())->next(field)) return -1;
     const GuestArena::HostWrite beginAccess(beginIndex, beginIndex ? sizeof(*beginIndex) : 0);
     const GuestArena::HostWrite endAccess(endIndex, endIndex ? sizeof(*endIndex) : 0);
     if (!beginAccess.Open() || !endAccess.Open() ||
