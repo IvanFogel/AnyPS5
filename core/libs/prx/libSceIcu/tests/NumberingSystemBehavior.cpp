@@ -229,6 +229,9 @@ void Memory() {
     std::int32_t nativeStatus = 0;
     auto* native = NumberingOracleEnumeration(&nativeStatus);
     Require(native && NumberingOracleNext(native, nullptr, &nativeStatus), "native cursor has consumed the first name");
+    Refuses([&] { uenum_next_nid_postfix(enumeration, nullptr, status); });
+    std::int32_t writable = 0;
+    status = &writable;
     Refuses([&] { uenum_next_nid_postfix(enumeration, length, status); });
     Refuses([&] { uenum_unext_nid_postfix(enumeration, length, status); });
     Require(sceKernelMprotect(data + page, page, 3) == 0);
@@ -241,9 +244,10 @@ void Memory() {
     const auto* narrow = uenum_next_nid_postfix(enumeration, nullptr, status);
     Require(narrow && expected && std::string_view(narrow) == expected, "a narrow retry without a length returns the unpublished name");
     Refuses([&] { uenum_next_nid_postfix(enumeration, length, status); });
-    enumeration->reset(enumeration, status);
+    uenum_reset_nid_postfix(enumeration, status);
     NumberingOracleReset(native, &nativeStatus);
-    Require(std::string_view(uenum_next_nid_postfix(enumeration, nullptr, status)) == NumberingOracleNext(native, nullptr, &nativeStatus),
+    const auto* reset = uenum_next_nid_postfix(enumeration, nullptr, status);
+    Require(reset && *status == nativeStatus && std::string_view(reset) == NumberingOracleNext(native, nullptr, &nativeStatus),
         "reset after a refused write restarts at the first name");
     NumberingOracleEnumClose(native);
     uenum_close_nid_postfix(enumeration);
